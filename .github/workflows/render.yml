@@ -56,8 +56,11 @@ jobs:
 
       - name: Install ffmpeg, Pillow with raqm, numpy
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core
+          # the runner image ships a third-party apt source that can answer 403 and kill
+          # apt-get update with exit 100; drop it, and never let an apt hiccup fail the slice
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
+          sudo apt-get update -qq || echo "apt update had a failing source; continuing on the preinstalled image"
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core || true
           python -m pip install --quiet -r requirements.txt
           python -c "from PIL import features; assert features.check('raqm'), 'Pillow built without raqm'"
 
@@ -133,8 +136,11 @@ jobs:
 
       - name: Install ffmpeg, Pillow with raqm, numpy
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core
+          # the runner image ships a third-party apt source that can answer 403 and kill
+          # apt-get update with exit 100; drop it, and never let an apt hiccup fail the slice
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
+          sudo apt-get update -qq || echo "apt update had a failing source; continuing on the preinstalled image"
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core || true
           python -m pip install --quiet -r requirements.txt
 
       - name: Verify the exact font bytes
