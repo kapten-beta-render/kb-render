@@ -46,7 +46,7 @@ jobs:
       - name: Check out the private assets
         uses: actions/checkout@v4
         with:
-          repository: kapten-beta-render/kb-render-assets
+          repository: kapten-beta-render/kb-assets
           ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
           path: _assets
 
@@ -94,6 +94,13 @@ jobs:
           SEG_HASH="frames_$(printf %02d ${{ matrix.shard }}).sha256" \
           python build_model.py _assets/align_full.json _assets/wav_all out.mp4
 
+      - name: Frame hash digest
+        # The digest of the per-frame hash list, so a parity run can be checked from
+        # the log without downloading the artifact.
+        run: |
+          sha256sum frames_*.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          wc -l frames_*.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v4
         with:
           name: chunk-${{ matrix.shard }}
@@ -115,7 +122,7 @@ jobs:
       - name: Check out the private assets
         uses: actions/checkout@v4
         with:
-          repository: kapten-beta-render/kb-render-assets
+          repository: kapten-beta-render/kb-assets
           ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
           path: _assets
 
