@@ -11,8 +11,8 @@ on:
   workflow_dispatch:
     inputs:
       total_frames:
-        description: 'Frames in the film (249.358 s x 60 fps = 14962)'
-        default: '14962'
+        description: 'Frames in the film (249.358 s at 60 fps = 14961)'
+        default: '14961'
       shards:
         description: 'How many slices (the free plan allows 20 concurrent jobs)'
         default: '20'
@@ -37,7 +37,7 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     env:
-      TOTAL: ${{ github.event.inputs.total_frames || '14962' }}
+      TOTAL: ${{ github.event.inputs.total_frames || '14961' }}
       SHARDS: ${{ github.event.inputs.shards || '20' }}
       INTRO_END: ${{ github.event.inputs.intro_end || '8.958' }}
     steps:
@@ -90,10 +90,8 @@ jobs:
             exit 0
           fi
           echo "shard ${{ matrix.shard }}: frames $S..$E of $TOTAL"
-          FR0=$S FR1=$E \
-          SEG_OUT="chunk_$(printf %02d ${{ matrix.shard }}).mp4" \
           SEG_HASH="frames_$(printf %02d ${{ matrix.shard }}).sha256" \
-          python build_model.py _assets/align_full.json _assets/wav_all out.mp4
+          python render_full.py frames "$S" "$E" "chunk_$(printf %02d ${{ matrix.shard }}).mp4"
 
       - name: Frame hash digest
         # The digest of the per-frame hash list, so a parity run can be checked from
@@ -162,15 +160,13 @@ jobs:
           merge-multiple: true
 
       - name: Build the audio bed
-        run: AUDIO_ONLY=1 python build_model.py _assets/align_full.json _assets/wav_all out.mp4
+        run: python render_full.py audio
 
       - name: Join the chunks and mux the master
         run: |
-          for f in $(ls chunks/chunk_*.mp4 | sort); do echo "file '$PWD/$f'"; done > list.txt
-          cat list.txt
-          ffmpeg -y -v error -f concat -safe 0 -i list.txt -i /tmp/model_bed.wav \
-            -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -movflags +faststart master.mp4
-          ffprobe -v error -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate,color_space,color_transfer,color_primaries \
+          python render_full.py mux /tmp/master_plain.mp4 $(ls chunks/chunk_*.mp4 | sort)
+          ffmpeg -y -v error -i /tmp/master_plain.mp4 -c copy -movflags +faststart master.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate \
             -show_entries format=duration -of default=nw=1 master.mp4
 
       - uses: actions/upload-artifact@v4
