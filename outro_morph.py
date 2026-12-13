@@ -11,7 +11,7 @@ inside it. Two variants:
 
 Renders 3.2 s each with the real audio.
 """
-import json, math, subprocess, sys
+import json, math, os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
