@@ -24,7 +24,11 @@ CRF, PRESET, ABITRATE = "23", "veryfast", "128k"
 
 
 def setup():
-    align = json.load(open(os.path.join(ASSETS_DIR, 'align_full.json'), encoding='utf-8'))
+    _ap = os.path.join(ASSETS_DIR, 'align_full.json')
+    # the align file carries absolute /downloads/... paths from the build machine; remap
+    # them onto wherever the assets were checked out, or every voice line is skipped.
+    _raw = open(_ap, encoding='utf-8').read().replace('/downloads/', ASSETS_DIR.rstrip('/') + '/')
+    align = json.loads(_raw)
     beats, _ = B.build_timeline(align)
     w = AB.load_wav(os.path.join(ASSETS_DIR, 'wav_all', 'intro_line.wav'))
     line_dur = len(w) / AB.SR
