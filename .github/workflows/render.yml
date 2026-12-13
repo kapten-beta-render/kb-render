@@ -69,11 +69,11 @@ jobs:
         run: |
           cat > expected.sha256 <<'SUMS'
           e5ae100ce78ca6d73766c8160aec9fde57cd258c1c8a99b13f39caae63055cd0  fonts/NotoKufiArabic-ExtraBold.ttf
-          11c1608fb7c70135ab4cfd126f2300c81c7ca08c9bcffaff61b947edba234e65  /usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf
-          ded6fc7359ca36d15d7aab9ef0c066e21ce48b26a069994d6602fa2cb9a1b952  /usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf
-          504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e  /usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf
-          d1c3ff99f1e1ce1827a33efd4dad81f40babda06bff9e43bd7591c86662a287b  /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
-          f8aa70b5d4210d77624f5b5b5cf094fadf9fd019caf5b528fa5af42fc4ac43a5  /usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf
+          11c1608fb7c70135ab4cfd126f2300c81c7ca08c9bcffaff61b947edba234e65  fonts/NotoKufiArabic-Bold.ttf
+          ded6fc7359ca36d15d7aab9ef0c066e21ce48b26a069994d6602fa2cb9a1b952  fonts/NotoSansArabic-Bold.ttf
+          504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e  fonts/NotoSansArabic-Regular.ttf
+          d1c3ff99f1e1ce1827a33efd4dad81f40babda06bff9e43bd7591c86662a287b  fonts/DejaVuSans-Bold.ttf
+          f8aa70b5d4210d77624f5b5b5cf094fadf9fd019caf5b528fa5af42fc4ac43a5  fonts/DejaVuSansMono-Bold.ttf
           SUMS
           sha256sum -c expected.sha256
 
