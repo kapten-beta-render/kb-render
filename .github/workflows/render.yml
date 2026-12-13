@@ -86,6 +86,7 @@ jobs:
           if [ "$E" -gt "$TOTAL" ]; then E=$TOTAL; fi
           if [ "$S" -ge "$TOTAL" ]; then
             echo "shard ${{ matrix.shard }} starts past the end of the film, nothing to render"
+            echo "IDLE=1" >> "$GITHUB_ENV"
             exit 0
           fi
           echo "shard ${{ matrix.shard }}: frames $S..$E of $TOTAL"
@@ -102,6 +103,8 @@ jobs:
           wc -l frames_*.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
+        # A shard with no frames in it must not fail the run it belongs to.
+        if: env.IDLE != '1'
         with:
           name: chunk-${{ matrix.shard }}
           path: |
