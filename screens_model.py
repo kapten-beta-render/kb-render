@@ -195,11 +195,12 @@ def chatfiles(total="12.0", hi=None, mode="normal"):
     y += 1
     files = [("فيديو 1:32", "412 ميجا", "▶"), ("صور 24", "268 ميجا", "▣"),
              ("صوت 0:47", "96 ميجا", "♪"), ("مستند وورد", "12 ميجا", "▤")]
-    for i, (nm, sz, ic) in enumerate(files):
-        if mode == "warn" and i >= 3:
-            break
-        row(dr, y, nm, sz, icon=ic, hi=(hi == i), name_size=18, val_size=15)
-        y += 76
+    shown = 3 if mode == "warn" else len(files)
+    # rows share the height that is actually left, so the list reaches the bottom
+    h = int((CH - y - 18) / shown)
+    for i, (nm, sz, ic) in enumerate(files[:shown]):
+        row(dr, y, nm, sz, icon=ic, hi=(hi == i), name_size=18, val_size=15, h=h)
+        y += h
     if mode == "warn":
         R.rrect(dr, [PAD, CH - 100, CW - PAD, CH - 28], 14, fill=(255, 240, 236))
         R.text(dr, (CW - PAD - 14, CH - 78), "الحذف نهائي", R.F(R.F_SANS_B, 16), (192, 62, 54))
@@ -377,16 +378,19 @@ def build():
 def autodl_options(hi=0):
     im, dr, y = shell("التنزيل التلقائي للوسائط")
     y = 96
-    for i, nm in enumerate(["بيانات الهاتف", "Wi-Fi", "التجوال"]):
+    names = ["بيانات الهاتف", "Wi-Fi", "التجوال", "الحفظ التلقائي", "جودة الوسائط"]
+    # the list fills the whole screen: rows share the height that is actually there
+    h = int((CH - y - 18) / len(names))
+    for i, nm in enumerate(names):
         if nm == "Wi-Fi":
             if hi == i:
-                dr.rectangle([0, y, CW, y + 76], fill=GOLDBG)
-            dr.text((CW - PAD, y + 38), "Wi-Fi", font=R.F(R.F_LAT_B, 19), fill=INK, anchor="rm")
-            sep(dr, y + 76)
+                dr.rectangle([0, y, CW, y + h], fill=GOLDBG)
+            dr.text((CW - PAD, y + h / 2), "Wi-Fi", font=R.F(R.F_LAT_B, 19), fill=INK, anchor="rm")
+            sep(dr, y + h)
         else:
-            row(dr, y, nm, hi=(hi == i))
-        chevron(dr, PAD + 4, y + 38, left=True)
-        y += 76
+            row(dr, y, nm, hi=(hi == i), h=h)
+        chevron(dr, PAD + 4, y + h / 2, left=True)
+        y += h
     return im
 
 def autodl_types(video_off=False, ok=False):

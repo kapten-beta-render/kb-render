@@ -11,8 +11,8 @@ on:
   workflow_dispatch:
     inputs:
       total_frames:
-        description: 'Frames in the film (249.358 s at 60 fps = 14961)'
-        default: '14961'
+        description: 'Frames in the film (246.958 s at 60 fps = 14817)'
+        default: '14817'
       shards:
         description: 'How many slices (the free plan allows 20 concurrent jobs)'
         default: '20'
@@ -37,7 +37,7 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     env:
-      TOTAL: ${{ github.event.inputs.total_frames || '14961' }}
+      TOTAL: ${{ github.event.inputs.total_frames || '14817' }}
       SHARDS: ${{ github.event.inputs.shards || '20' }}
       INTRO_END: ${{ github.event.inputs.intro_end || '8.958' }}
     steps:

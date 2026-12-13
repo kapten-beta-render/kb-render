@@ -41,12 +41,12 @@ HEADS = {
     "S3L2": ("افتح واتساب", "وبعدين الإعدادات"),
     "S3L3": ("التخزين", "والبيانات"),
     "S3L4": ("إدارة", "مساحة التخزين"),
-    "S3L5": ("الرقم اللي فوق", "مساحة واتساب"),
+    "S3L5": ("الرقم اللي فوق", "هو مساحة واتساب"),
     "S3L6": ("تحته", "أي شات وملفاته"),
     "S3L7": ("رتب الملفات", "على الأكبر"),
     "S3L8": ("ابدأ من", "أول واحد"),
     "S3L9": ("من أي شات", "دوس على اسمه"),
-    "S3L10": ("إدارة مساحة التخزين", "ملفات الشات ده"),
+    "S3L10": ("من إدارة التخزين", "تشوف ملفات الشات ده"),
     "S3L11": ("قبل ما تمسح", "خد بالك"),
     "S3L12": ("الحذف هنا", "نهائي"),
     "S3L13": ("اتأكد من", "النسخة الاحتياطية"),
@@ -121,6 +121,84 @@ HLS = {
     "S3L10": "ملفات الشات ده", "S3L11": "خد بالك", "S3L12": "نهائي",
     "S3L13": "النسخة الاحتياطية", "S3L14": "جواها", "S3L15": "معرض الصور",
     "S3L16": "من المعرض كمان", "S3L17": "احذف كل النسخ",
+}
+
+KEYWORDS = {  # caption in keyword mode: the big headline carries the sentence
+    "S1L01": "واتساب واخد كام",
+    "S1L02": "الحل مش موبايل",
+    "S1L03": "قبل أي حاجة",
+    "S1L04": "المساحة خلصت",
+    "S1L05": "من غير تطبيقات",
+    "S1L06": "يلا بينا",
+    "S3L1": "مين واخد المساحة",
+    "S3L2": "",
+    "S3L3": "",
+    "S3L4": "",
+    "S3L5": "كام جيجا واخد",
+    "S3L6": "كل شات لوحده",
+    "S3L7": "الأكبر الأول",
+    "S3L8": "",
+    "S3L9": "دوس على الاسم",
+    "S3L10": "الملفات لوحدها",
+    "S3L11": "",
+    "S3L12": "مش هيرجع",
+    "S3L13": "خد نسخة الأول",
+    "S3L14": "افتح وشوف",
+    "S3L15": "في المعرض كمان",
+    "S3L16": "",
+    "S3L17": "النسخ كلها",
+    "S4L01": "بينزل لوحده",
+    "S4L02": "",
+    "S4L03": "على النت إيه",
+    "S4L04": "أربع أنواع",
+    "S4L05": "الفيديو بس",
+    "S4L06": "زي ما يريحك",
+    "S4L07": "",
+    "S4L08": "قفلناه خلاص",
+    "S4L09": "انت اللي تنزّل",
+    "S4L10": "",
+    "S4L11": "الملف لسه موجود",
+    "S4L12": "اللي نزل فضل",
+    "S4L13": "للمستقبل بس",
+    "S5L02": "من نفس المكان",
+    "S5L03": "إيه اللي جوه",
+    "S5L04": "اختار وامسح",
+    "S5L05": "",
+    "S5L06": "الباقي عندهم",
+    "S5L07": "عندهم بس",
+    "S5L08": "ابدأ بالكبار",
+    "S5L09": "الزيادة شيلها",
+    "S5L10": "كله مرة واحدة",
+    "S5L11": "انت تختار",
+    "S6L01": "",
+    "S6L02": "المساحة ثابتة",
+    "S6L03": "بتصغّر اللي جاي",
+    "S6L04": "الفيديو السبب",
+    "S6L05": "",
+    "S6L06": "",
+    "S6L07": "",
+    "S6L08": "النسخة تخف",
+    "S6L09": "الفيديو مكانه",
+    "S6L10": "شكلها يختلف",
+    "S6L11": "مش أرقامك",
+    "S6L12": "كل حساب غير",
+    "S7L01": "",
+    "S7L02": "",
+    "S7L03": "كلمة مؤقت مهمة",
+    "S7L04": "دي خطر",
+    "S7L05": "بياناتك تروح",
+    "S7L06": "مش خطير",
+    "S8L01": "الخلاصة",
+    "S8L02": "",
+    "S8L03": "",
+    "S8L04": "",
+    "S8L05": "",
+    "S8L06": "",
+    "S8L07": "تلاتة بس",
+    "S8L08": "انت اللي تحدد",
+    "S8L09": "الفيديو بيفرق",
+    "S8L10": "مفيش رقم ثابت",
+    "S8L11": "قولنا موبايلك إيه",
 }
 
 # ---------------- background dot field (measured on the original) ----------------
@@ -259,7 +337,7 @@ def build_screens():
 # Hassan's rule: scene duration = max(voice line, time needed to read what is on screen).
 # Rows are the unit a viewer registers on a phone screen (label + value), not characters.
 XDISS = 0.34   # hand-off from the last content frame into the outro, no added time
-SECTION_HOLD = float(os.environ.get("SECTION_HOLD", "0.4"))  # hold the first screen of a section before the voice starts
+SECTION_HOLD = float(os.environ.get("SECTION_HOLD", "0.0"))  # hold the first screen of a section before the voice starts
 READ_BASE = 0.8          # take in a newly appeared layout
 ROW_T = float(os.environ.get("ROW_T", "0.45"))   # register one row
 SCREEN_ROWS = {
@@ -397,6 +475,13 @@ def build_timeline(align):
                     toks[i + k][2] = s0 + (k + 1) * step
             i = j
         b["tok"] = [[x[0], t + lead_in + x[1], t + lead_in + x[2]] for x in toks]
+        _kw = KEYWORDS.get(tag)
+        if _kw is not None:
+            if _kw == "":
+                b["kw_empty"] = True          # no caption on this line at all
+            else:
+                b["text"] = _kw
+                b["tok"] = [[_kw, b["t0"], b["t1"]]]
         beats.append(b)
         t += d + GAP
     return beats, t
@@ -654,9 +739,12 @@ def caption_glow_layer(part, i, w):
                             font=part["f"], fill=255, anchor="ra",
                             direction="rtl", language="ar")
     # dilate before blurring so thin stems and the first/last letter get the same halo
-    gm = gm.filter(ImageFilter.MaxFilter(7))
+    gm = gm.filter(ImageFilter.MaxFilter(9))
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    for blur, k2, col in ((20, 0.55, (255, 168, 44)), (6, 0.95, (255, 196, 96))):
+    # three passes so thin ascenders and descenders (lam, yeh, jeem) get the same halo as
+    # the thick body: the ink mask already covers them, the outer pass was too faint to see
+    for blur, k2, col in ((26, 0.50, (255, 152, 30)), (13, 0.72, (255, 176, 56)),
+                          (5, 0.95, (255, 200, 104))):
         m = gm.filter(ImageFilter.GaussianBlur(blur)).point(lambda v, k2=k2: int(v * k2))
         gl = Image.new("RGBA", size, col + (255,))
         gl.putalpha(m)
@@ -715,6 +803,8 @@ def caption_anim(img, b, t, alpha=1.0, dy=0.0, blur=0.0):
 
 def caption_layer(img, b, t):
     """One line, no transition (used on the intro card)."""
+    if b.get("kw_empty"):
+        return img
     return caption_anim(img, b, t)
 
 
@@ -732,6 +822,8 @@ def caption_word_in(img, b, t):
 def captions(img, t, beats, b):
     """Line hand-off in the same motion language as the intro: the old line blurs out
     and drops during the gap before the next line, the new one lands word by word."""
+    if b.get("kw_empty"):
+        return img
     i = beats.index(b)
     if i + 1 < len(beats):
         n0 = beats[i + 1]["t0"]
@@ -961,8 +1053,14 @@ def chrome(t, b, alpha, beats, logo=True):
     if os.environ.get("NO_LIST") != "1":
         _scratch = ImageDraw.Draw(Image.new("RGB", (2, 2)))
         _tf = R.F(R.F_SANS_B, 25)
-        for i, s in enumerate(S.TRACKER):
-            on = (i == 0)
+        while _tf.size > 15 and _scratch.textlength(max(S.TRACKER, key=len), font=_tf,
+                                                    direction="rtl") > 330:
+            _tf = R.F(R.F_SANS_B, _tf.size - 1)
+        _tg = b.get("tag") or ""
+        _sec = int(_tg[1:2]) if _tg[1:2].isdigit() else 0
+        _cur = max(0, min(len(S.TRACKER) - 1, _sec - 3))
+        for i, s in enumerate(S.TRACKER if _sec >= 3 else []):
+            on = (i == _cur)
             R.text(dr, (694, y), s, _tf, (R.WHITE if on else (183, 192, 206)) + (a,))
             _d = "1" if on else str(i + 1)
             _nf = R.F(R.F_LAT_B, 12)

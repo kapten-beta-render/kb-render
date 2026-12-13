@@ -181,20 +181,22 @@ def draw_cta(img, dr, a):
     dr.text((W / 2 - tw / 2, 306), "KAPTEN BETA", font=fw, fill=(255, 255, 255, int(a)))
     R.text(dr, (W / 2 + dr.textlength(TAG, font=R.F(R.F_SANS_R, 20), direction="rtl") / 2, 352), TAG,
            R.F(R.F_SANS_R, 20), (150, 160, 176, int(a)))
-    R.text(dr, (W / 2 + dr.textlength(CTA, font=R.F(R.F_KUFI_XB, 78), direction="rtl") / 2, 594), CTA,
-           R.F(R.F_KUFI_XB, 52), R.GOLD + (int(a),))
+    cta_f = R.F(R.F_KUFI_XB, 52)
+    y_cta, y_cta2 = 594, 717
     f2 = R.F(R.F_SANS_B, 32)
     f3 = R.F(R.F_SANS_R, 24)
-    bb = dr.textbbox((0, 0), CTA2, font=f2, anchor="ra", direction="rtl", language="ar")
-    y_rule = 478 + bb[3] + 16
+    y_rule = y_cta2 + 58
     wsub = dr.textlength(SUB, font=f3, direction="rtl")
     xr = W / 2 + wsub / 2
     y_sub = y_rule + 14
-    # quiet the dotted ring behind the subscribe line: wide soft fade, no box, no edge
-    soften_region(img, (int(xr - wsub - 16), int(y_rule + 6), int(xr + 16), int(y_sub + 84)),
-                  feather=50, blur=55, alpha=int(a))
+    # quiet the dotted ring behind the subscribe line: wide soft fade, no box, no edge,
+    # applied before any text is drawn so it can never clip the gold line
+    soften_region(img, (int(xr - wsub - 24), int(y_rule - 10), int(xr + 24), int(y_sub + 84)),
+                  feather=70, blur=60, alpha=int(a))
     dr = ImageDraw.Draw(img)
-    R.text(dr, (W / 2 + dr.textlength(CTA2, font=f2, direction="rtl") / 2, 717), CTA2,
+    R.text(dr, (W / 2 + dr.textlength(CTA, font=cta_f, direction="rtl") / 2, y_cta), CTA,
+           cta_f, R.GOLD + (int(a),))
+    R.text(dr, (W / 2 + dr.textlength(CTA2, font=f2, direction="rtl") / 2, y_cta2), CTA2,
            f2, R.WHITE + (int(a),))
     dr.line([W / 2 - 40, y_rule, W / 2 + 40, y_rule], fill=R.GOLD + (int(a * 0.55),), width=2)
     R.text(dr, (xr, y_sub), SUB, f3, (150, 160, 176, int(a)))
