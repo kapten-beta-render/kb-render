@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+_assets/
+out/
+*.mp4
+*.wav
+*.m4a
+*.ogg
+*.png
+*.jpg
