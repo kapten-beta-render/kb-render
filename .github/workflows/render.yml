@@ -164,7 +164,8 @@ jobs:
 
       - name: Join the chunks and mux the master
         run: |
-          python render_full.py mux /tmp/master_plain.mp4 $(ls chunks/chunk_*.mp4 | sort)
+          # absolute paths: the concat demuxer resolves relative paths against the list file's directory
+          python render_full.py mux /tmp/master_plain.mp4 $(find "$PWD/chunks" -name 'chunk_*.mp4' | sort)
           ffmpeg -y -v error -i /tmp/master_plain.mp4 -c copy -movflags +faststart master.mp4
           ffprobe -v error -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate \
             -show_entries format=duration -of default=nw=1 master.mp4
