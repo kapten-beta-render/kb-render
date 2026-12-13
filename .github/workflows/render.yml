@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: kapten-beta-render/kb-render-assets
-          token: ${{ secrets.ASSETS_TOKEN }}
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
           path: _assets
 
       - uses: actions/setup-python@v5
@@ -116,7 +116,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: kapten-beta-render/kb-render-assets
-          token: ${{ secrets.ASSETS_TOKEN }}
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
           path: _assets
 
       - uses: actions/setup-python@v5
