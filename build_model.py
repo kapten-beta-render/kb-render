@@ -712,7 +712,7 @@ def caption_parts(b, t):
         while max(wof(l, f) for l in lines) > 660 and fs > 18:
             fs -= 1
             f = R.F(R.F_SANS_B, fs)
-    base = [600] if len(lines) == 1 else [600, 672]
+    base = [825] if len(lines) == 1 else [828, 900]
     act = -1
     for i_, (w, st, en) in enumerate(toks):
         if t >= st:
@@ -1062,18 +1062,24 @@ def chrome(t, b, alpha, beats, logo=True):
     R.rrect(dr, [px0, py0, px1, py0 + 30], 15, fill=(240, 166, 58, pa))
     dr.text(((px0 + px1) / 2.0, py0 + 16), pill, font=pf, fill=(27, 19, 5, pa),
             anchor="mm", direction="rtl", language="ar")
-    h1f = R.F(R.F_KUFI_XB, 55); h2f = R.F(R.F_KUFI_XB, 60)
-    R.text(dr, (741, 158), b["h1"], h1f, R.WHITE + (a,))
-    R.text(dr, (741, 220), b["h2"], h2f, R.GOLD + (a,))
-    bb1 = dr.textbbox((741, 158), b["h1"], font=h1f, anchor="ra", direction="rtl", language="ar")
-    bb2 = dr.textbbox((741, 220), b["h2"], font=h2f, anchor="ra", direction="rtl", language="ar")
-    tbot = max(bb1[3], bb2[3])
+        h1f = R.F(R.F_KUFI_XB, 55); h2f = R.F(R.F_KUFI_XB, 60)
     ROW = 47.6
-    block = (len(S.TRACKER) - 1) * ROW + 24
-    top_lim = tbot + 26.0
-    bot_lim = 520.0
-    # v5: one fixed slot for the step block in every section, so the caption below it never moves
-    y = int(max(top_lim, 300.0))
+    # v5.1: the explanation block (headline + numbered list) is vertically centred beside the card.
+    # The list's height is reserved even in sections that draw no list, so the headline never jumps.
+    _lh = 62
+    _scr0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    _m2 = _scr0.textbbox((0, 0), b["h2"], font=h2f, anchor="la", direction="rtl", language="ar")
+    _head_h = _lh + (_m2[3] - _m2[1])
+    _list_h = (len(S.TRACKER) - 1) * ROW + 24
+    _block_h = _head_h + 28 + _list_h
+    _top = int(CARD_Y + CH / 2.0 - _block_h / 2.0)
+    R.text(dr, (741, _top), b["h1"], h1f, R.WHITE + (a,))
+    R.text(dr, (741, _top + _lh), b["h2"], h2f, R.GOLD + (a,))
+    bb1 = dr.textbbox((741, _top), b["h1"], font=h1f, anchor="ra", direction="rtl", language="ar")
+    bb2 = dr.textbbox((741, _top + _lh), b["h2"], font=h2f, anchor="ra", direction="rtl", language="ar")
+    tbot = max(bb1[3], bb2[3])
+    block = _list_h
+    y = int(_top + _head_h + 28)
     if os.environ.get("NO_LIST") != "1":
         _scratch = ImageDraw.Draw(Image.new("RGB", (2, 2)))
         _tf = R.F(R.F_SANS_B, 25)
