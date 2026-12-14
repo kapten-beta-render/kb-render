@@ -337,7 +337,7 @@ def build_screens():
 # Hassan's rule: scene duration = max(voice line, time needed to read what is on screen).
 # Rows are the unit a viewer registers on a phone screen (label + value), not characters.
 XDISS = 0.34   # hand-off from the last content frame into the outro, no added time
-SECTION_HOLD = float(os.environ.get("SECTION_HOLD", "0.0"))  # hold the first screen of a section before the voice starts
+SECTION_HOLD = float(os.environ.get("SECTION_HOLD", "0.4"))  # hold the first screen of a section before the voice starts
 READ_BASE = 0.8          # take in a newly appeared layout
 ROW_T = float(os.environ.get("ROW_T", "0.45"))   # register one row
 SCREEN_ROWS = {
