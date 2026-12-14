@@ -1062,7 +1062,7 @@ def chrome(t, b, alpha, beats, logo=True):
     R.rrect(dr, [px0, py0, px1, py0 + 30], 15, fill=(240, 166, 58, pa))
     dr.text(((px0 + px1) / 2.0, py0 + 16), pill, font=pf, fill=(27, 19, 5, pa),
             anchor="mm", direction="rtl", language="ar")
-        h1f = R.F(R.F_KUFI_XB, 55); h2f = R.F(R.F_KUFI_XB, 60)
+    h1f = R.F(R.F_KUFI_XB, 55); h2f = R.F(R.F_KUFI_XB, 60)
     ROW = 47.6
     # v5.1: the explanation block (headline + numbered list) is vertically centred beside the card.
     # The list's height is reserved even in sections that draw no list, so the headline never jumps.
