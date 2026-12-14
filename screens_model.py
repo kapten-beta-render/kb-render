@@ -578,7 +578,7 @@ def android_app_storage(cache_hi=True, warn_hi=False):
     R.rrect(dr, [PAD, y, PAD + bw, y + 10], 5, fill=(228, 232, 238))
     R.rrect(dr, [PAD, y, PAD + bw * 0.62, y + 10], 5, fill=(37, 161, 90))
     y += 26
-    R.text(dr, (CW - PAD, y), "بيانات 7.4 جيجا · ذاكرة مؤقتة 4.6 جيجا",
+    R.text(dr, (CW - PAD, y), "بيانات 7.4 جيجا، ذاكرة مؤقتة 4.6 جيجا",
            R.F(R.F_SANS_R, 13), GREY)
     y += 34
     sep(dr, y)
