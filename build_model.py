@@ -1071,12 +1071,12 @@ def chrome(t, b, alpha, beats, logo=True):
     _m2 = _scr0.textbbox((0, 0), b["h2"], font=h2f, anchor="la", direction="rtl", language="ar")
     _head_h = _lh + (_m2[3] - _m2[1])
     _list_h = (len(S.TRACKER) - 1) * ROW + 24
-    _block_h = _head_h + 28 + _list_h
+    _block_h = _lh + 70 + 28 + _list_h   # v5.2: constant head height, so the headline never moves
     _top = int(CARD_Y + CH / 2.0 - _block_h / 2.0)
-    R.text(dr, (741, _top), b["h1"], h1f, R.WHITE + (a,))
-    R.text(dr, (741, _top + _lh), b["h2"], h2f, R.GOLD + (a,))
-    bb1 = dr.textbbox((741, _top), b["h1"], font=h1f, anchor="ra", direction="rtl", language="ar")
-    bb2 = dr.textbbox((741, _top + _lh), b["h2"], font=h2f, anchor="ra", direction="rtl", language="ar")
+    R.text(dr, (821, _top), b["h1"], h1f, R.WHITE + (a,))
+    R.text(dr, (821, _top + _lh), b["h2"], h2f, R.GOLD + (a,))
+    bb1 = dr.textbbox((821, _top), b["h1"], font=h1f, anchor="ra", direction="rtl", language="ar")
+    bb2 = dr.textbbox((821, _top + _lh), b["h2"], font=h2f, anchor="ra", direction="rtl", language="ar")
     tbot = max(bb1[3], bb2[3])
     block = _list_h
     y = int(_top + _head_h + 28)
@@ -1091,12 +1091,12 @@ def chrome(t, b, alpha, beats, logo=True):
         _cur = max(0, min(len(S.TRACKER) - 1, _sec - 3))
         for i, s in enumerate(S.TRACKER if _sec >= 3 else []):
             on = (i == _cur)
-            R.text(dr, (694, y), s, _tf, (R.WHITE if on else (183, 192, 206)) + (a,))
+            R.text(dr, (774, y), s, _tf, (R.WHITE if on else (183, 192, 206)) + (a,))
             _d = "1" if on else str(i + 1)
             _nf = R.F(R.F_LAT_B, 12)
-            _sbb = _scratch.textbbox((694, y), s, font=_tf, anchor="ra",
+            _sbb = _scratch.textbbox((774, y), s, font=_tf, anchor="ra",
                                      direction="rtl", language="ar")
-            _cx, _cy = 715.0, (_sbb[1] + _sbb[3]) / 2.0
+            _cx, _cy = 795.0, (_sbb[1] + _sbb[3]) / 2.0
             _bb = dr.textbbox((0, 0), _d, font=_nf)      # ink box, not advance width
             if on:
                 badge_circle(lay, _cx, _cy, 11.0, fill=R.GOLD + (a,))
