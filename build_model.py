@@ -643,11 +643,11 @@ def main():
 
 
 # ---------------- explanatory arrows ----------------
-ARROWS = {
-    5: dict(p0=(938, 352), p1=(1056, 252), bend=-0.28),   # the "12.0 جيجا" number
-    7: dict(p0=(986, 350), p1=(948, 292), bend=0.24),     # the "الأكبر" sort button
-    8: dict(p0=(1006, 432), p1=(1028, 352), bend=0.22),   # the first (highlighted) row
-}
+# v5.3: no explanatory arrows anywhere, in any build. The client rejected them outright:
+# misplaced from start to finish, not pointing at the element they claimed to point at,
+# and starting from the wrong side. The numbered list already marks the live step, which
+# does the same job without the failure mode. Leave this empty; do not add arrows back.
+ARROWS = {}
 
 def arrow(dr, p0, p1, bend=0.0, col=(255, 196, 96), a=215, w=3, frac=1.0):
     x0, y0 = p0; x1, y1 = p1
@@ -934,11 +934,6 @@ def render(t, beats, opt, TOTAL=None):
             dr.rounded_rectangle([CARD_X + CW / 2.0 - 33, CARD_Y + 8,
                                   CARD_X + CW / 2.0 + 33, CARD_Y + 26],
                                  radius=9, fill=(14, 16, 22))
-    _ar = ARROWS.get(idx)
-    if _ar and card_a > 0.5:
-        _af = max(0.0, min(1.0, (t - te - 0.35) / 0.45))
-        if _af > 0.02:
-            arrow(dr, _ar["p0"], _ar["p1"], _ar["bend"], frac=_af)
     if SHOW_CAPTION:
         img = captions(img, t, beats, b)
     # chrome
