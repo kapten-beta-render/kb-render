@@ -1,0 +1,179 @@
+name: hf-render
+
+# HyperFrames (Node 22 + headless Chrome + GSAP) on free public runners.
+#
+# This repository is CODE ONLY. It carries the workflow and the render harness.
+# Project, audio, captions and every rendered frame stay out of public commits,
+# public logs and public artifacts:
+#   - a private project is checked out at run time from kb-assets with its
+#     read-only deploy key into _assets/, and is never copied here;
+#   - the only thing this workflow uploads is a list of sha256 digests, one line
+#     per frame ("<frame> <sha256>"), which carries no picture and no sound.
+#
+# Parity: hf/proof-scene is committed here on purpose. It has no private
+# content and it is the reference for "the runner draws the same pixels as the
+# build machine". Compare its digests with a local run of the same range.
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: 'Project directory, relative to the workspace root'
+        default: 'hf/proof-scene'
+      first_frame:
+        description: 'First frame (zero-based, inclusive)'
+        default: '0'
+      last_frame:
+        description: 'Last frame (exclusive)'
+        default: '90'
+      fps:
+        description: 'Frames per second'
+        default: '30'
+      resolution:
+        description: 'HyperFrames resolution preset (landscape/portrait/...)'
+        default: 'landscape'
+      shards:
+        description: 'How many slices (the free plan runs 20 jobs at once)'
+        default: '6'
+      chrome:
+        description: 'Pinned chrome-headless-shell build, identical on every machine'
+        default: '159.0.8154.112'
+      private_assets:
+        description: 'Check out kb-assets into _assets/ first (private projects only)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: hf-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      PROJECT: ${{ github.event.inputs.project || 'hf/proof-scene' }}
+      FIRST: ${{ github.event.inputs.first_frame || '0' }}
+      LAST: ${{ github.event.inputs.last_frame || '90' }}
+      FPS: ${{ github.event.inputs.fps || '30' }}
+      RESOLUTION: ${{ github.event.inputs.resolution || 'landscape' }}
+      SHARDS: ${{ github.event.inputs.shards || '6' }}
+      CHROME: ${{ github.event.inputs.chrome || '159.0.8154.112' }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the private assets
+        if: ${{ github.event.inputs.private_assets == 'true' }}
+        uses: actions/checkout@v4
+        with:
+          repository: kapten-beta-render/kb-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: _assets
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install HyperFrames (pinned)
+        run: |
+          # A private project carries its own lockfile; the probe uses the
+          # harness manifest. Both pin hyperframes 0.10.63.
+          if [ -f "$PROJECT/package-lock.json" ]; then
+            ( cd "$PROJECT" && npm ci --no-audit --no-fund )
+          else
+            npm install --no-audit --no-fund --prefix "$PROJECT" hyperframes@0.10.63
+          fi
+          "$PROJECT/node_modules/.bin/hyperframes" telemetry disable || true
+
+      - name: Install the pinned browser
+        run: |
+          # Same build on every machine: the runner image's own Chrome drifts,
+          # and a different Skia build draws different pixels.
+          npx --yes @puppeteer/browsers install "chrome-headless-shell@$CHROME" --path "$RUNNER_TEMP/browsers"
+          BIN=$(find "$RUNNER_TEMP/browsers" -name chrome-headless-shell -type f | head -1)
+          test -x "$BIN"
+          echo "HYPERFRAMES_BROWSER_PATH=$BIN" >> "$GITHUB_ENV"
+
+      - name: Install ffmpeg
+        run: |
+          # The runner image ships a third-party apt source that can answer 403
+          # and kill apt-get update with exit 100; drop it first.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
+          sudo apt-get update -qq || echo "apt update had a failing source; continuing on the preinstalled image"
+          command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg
+
+      - name: Verify the committed font bytes
+        run: |
+          # A different font build draws different glyphs. Fail loudly instead of
+          # producing frames that quietly differ from the local build.
+          cat > expected.sha256 <<'SUMS'
+          11c1608fb7c70135ab4cfd126f2300c81c7ca08c9bcffaff61b947edba234e65  fonts/NotoKufiArabic-Bold.ttf
+          d1c3ff99f1e1ce1827a33efd4dad81f40babda06bff9e43bd7591c86662a287b  fonts/DejaVuSans-Bold.ttf
+          SUMS
+          sha256sum -c expected.sha256
+
+      - name: Render the slice
+        run: |
+          SPAN=$(( LAST - FIRST ))
+          SLICE=$(( (SPAN + SHARDS - 1) / SHARDS ))
+          S=$(( FIRST + SHARD * SLICE ))
+          E=$(( S + SLICE ))
+          if [ "$E" -gt "$LAST" ]; then E=$LAST; fi
+          if [ "$S" -ge "$LAST" ]; then
+            echo "shard $SHARD starts past the end, nothing to render"
+            echo "IDLE=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "shard $SHARD: frames $S..$E of $FIRST..$LAST"
+          node hf/render-shard.mjs \
+            --project "$PROJECT" \
+            --first "$S" --last "$E" \
+            --fps "$FPS" --resolution "$RESOLUTION" \
+            --out "$RUNNER_TEMP/frames" \
+            --hashes "frames_$(printf %02d "$SHARD").sha256" \
+            --hyperframes "$PROJECT/node_modules/.bin/hyperframes"
+
+      - name: Digests
+        # Hashes only: no picture and no sound leaves the runner.
+        if: env.IDLE != '1'
+        run: |
+          sha256sum frames_*.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          wc -l frames_*.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: env.IDLE != '1'
+        with:
+          name: hashes-${{ matrix.shard }}
+          path: frames_*.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  parity:
+    needs: frames
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hashes-*
+          path: hashes
+
+      - name: Merge the digest lists
+        run: |
+          find hashes -name 'frames_*.sha256' -exec cat {} + | sort -n -k1,1 -u > all.sha256
+          echo "frames hashed: $(wc -l < all.sha256)"
+          echo "merged digest: $(sha256sum all.sha256 | cut -d' ' -f1)"
+          {
+            echo "### Frame digest"
+            echo ""
+            echo '```'
+            echo "frames: $(wc -l < all.sha256)"
+            echo "merged: $(sha256sum all.sha256 | cut -d' ' -f1)"
+            head -3 all.sha256
+            tail -1 all.sha256
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
