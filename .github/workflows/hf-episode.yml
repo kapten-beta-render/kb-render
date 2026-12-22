@@ -1,0 +1,243 @@
+name: hf-episode
+
+# Renders a full HyperFrames episode, or a short cut from the same plan, on free
+# public runners.
+#
+# Privacy: the project, its audio and its captions live in the private kb-assets
+# repository and are checked out into _assets/ at run time. Rendered chunks are
+# pushed to the private kb-deliveries repository. Nothing rendered is uploaded as
+# an artifact, and no log line carries a project path, a scene name or an output
+# name that identifies the story: logs carry shard numbers, frame counts and
+# digests.
+#
+# The master is assembled on the runner only to prove it assembles (frame counts,
+# continuity, ffprobe, sha256). It is not pushed: GitHub rejects files over
+# 100 MB, and a master belongs on the delivery machine, not in git. The chunks
+# are pulled from kb-deliveries and assembled there, and the sha256 printed here
+# is what proves the two are the same file.
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: 'Project directory inside kb-assets'
+        default: 'stories/buab-amara-7/ep01'
+      mode:
+        description: 'master renders every range in the plan; short renders one frame window'
+        type: choice
+        options: [master, short]
+        default: master
+      shards:
+        description: 'How many slices (the free plan runs 20 jobs at once)'
+        default: '20'
+      short_first_frame:
+        description: 'short mode: first frame, zero-based'
+        default: '0'
+      short_last_frame:
+        description: 'short mode: last frame, exclusive (2700 = 90 s at 30 fps)'
+        default: '2700'
+      verify:
+        description: 'Pull the chunks back and prove the master assembles'
+        type: boolean
+        default: true
+
+env:
+  DELIVERY: kapten-beta-render/kb-deliveries
+  RUN_TAG: ${{ github.run_id }}
+  PROJECT: ${{ github.event.inputs.episode }}
+  MODE: ${{ github.event.inputs.mode }}
+  SHARDS: ${{ github.event.inputs.shards || '20' }}
+
+concurrency:
+  group: hf-episode-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the delivery key
+        # First step in the graph, on purpose: if the secret is not an intact
+        # private key, fail here before a single frame is rendered. Only the
+        # fingerprint is printed.
+        env:
+          KEY: ${{ secrets.KB_DELIVERIES_PUSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "KB_DELIVERIES_PUSH_KEY is empty"; exit 1; fi
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/k"
+          chmod 600 "$RUNNER_TEMP/k"
+          if ! ssh-keygen -y -f "$RUNNER_TEMP/k" > "$RUNNER_TEMP/k.pub" 2>/dev/null; then
+            echo "the delivery secret is not a usable private key"; exit 1
+          fi
+          ssh-keygen -lf "$RUNNER_TEMP/k.pub" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+
+      - name: Check out the private project
+        uses: actions/checkout@v4
+        with:
+          repository: kapten-beta-render/kb-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: _assets
+
+      - name: Read the plan
+        # Counts only: no range names, no scene names.
+        run: |
+          set -euo pipefail
+          P="_assets/$PROJECT"
+          test -d "$P"
+          test -f "$P/segments/plan.json"
+          python3 -c "import json;p=json.load(open('$P/segments/plan.json'));print('ranges:',len(p));print('frames:',sum(b-a for a,b in p));print('seconds:',round(sum(b-a for a,b in p)/30,2))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  render:
+    needs: preflight
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the private project
+        uses: actions/checkout@v4
+        with:
+          repository: kapten-beta-render/kb-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: _assets
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install the project
+        run: |
+          set -euo pipefail
+          P="_assets/$PROJECT"
+          ( cd "$P" && npm ci --no-audit --no-fund )
+          "$P/node_modules/.bin/hyperframes" telemetry disable || true
+
+      - name: Install the pinned browser
+        run: |
+          npx --yes @puppeteer/browsers install "chrome-headless-shell@159.0.8154.112" --path "$RUNNER_TEMP/browsers"
+          BIN=$(find "$RUNNER_TEMP/browsers" -name chrome-headless-shell -type f | head -1)
+          test -x "$BIN"
+          echo "browser: $("$BIN" --version 2>&1 | head -1)"
+          echo "HYPERFRAMES_BROWSER_PATH=$BIN" >> "$GITHUB_ENV"
+
+      - name: Install ffmpeg and jq
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
+          sudo apt-get update -qq || echo "apt update had a failing source; continuing"
+          command -v ffmpeg || sudo apt-get install -y -qq ffmpeg
+          command -v jq || sudo apt-get install -y -qq jq
+
+      - name: Render this shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          P="_assets/$PROJECT"
+          mkdir -p out
+          if [ "$MODE" = "short" ]; then
+            if [ "$SHARD" != "0" ]; then
+              echo "shard $SHARD idle in short mode"
+              echo "IDLE=1" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "short window: ${{ github.event.inputs.short_first_frame }}..${{ github.event.inputs.short_last_frame }}"
+            ( cd "$P" && ./render-range.sh "${{ github.event.inputs.short_first_frame }}" "${{ github.event.inputs.short_last_frame }}" "$GITHUB_WORKSPACE/out/short.mp4" )
+          else
+            N=$(python3 -c "import json;print(len(json.load(open('$P/segments/plan.json'))))")
+            MINE=0
+            for i in $(seq 0 $((N-1))); do
+              if [ $((i % SHARDS)) -ne "$SHARD" ]; then continue; fi
+              F=$(python3 -c "import json;print(json.load(open('$P/segments/plan.json'))[$i][0])")
+              L=$(python3 -c "import json;print(json.load(open('$P/segments/plan.json'))[$i][1])")
+              echo "range $i: $((L - F)) frames"
+              ( cd "$P" && ./render-range.sh "$F" "$L" "$GITHUB_WORKSPACE/out/$(printf %03d "$i").mp4" )
+              MINE=$((MINE + 1))
+            done
+            if [ "$MINE" -eq 0 ]; then
+              echo "shard $SHARD owns no ranges"
+              echo "IDLE=1" >> "$GITHUB_ENV"
+            fi
+          fi
+
+      - name: Push the chunks to the private sink
+        if: env.IDLE != '1'
+        env:
+          KEY: ${{ secrets.KB_DELIVERIES_PUSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q "git@github.com:${DELIVERY}.git" deliver
+          cd deliver
+          git config user.email "kaptenbetaai@gmail.com"
+          git config user.name "Instinct Agent"
+          mkdir -p "chunks/$RUN_TAG"
+          cp "$GITHUB_WORKSPACE"/out/*.mp4 "chunks/$RUN_TAG/"
+          git checkout -q -b "run-$RUN_TAG-shard-${{ matrix.shard }}"
+          git add -A
+          git commit -q -m "chunks $RUN_TAG shard ${{ matrix.shard }}"
+          git push -q origin HEAD
+          echo "shard ${{ matrix.shard }} pushed $(ls chunks/$RUN_TAG | wc -l) chunk(s), $(du -sh chunks/$RUN_TAG | cut -f1)"
+
+  verify:
+    needs: render
+    if: github.event.inputs.verify == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the private project
+        uses: actions/checkout@v4
+        with:
+          repository: kapten-beta-render/kb-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: _assets
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ffmpeg and the project's python deps
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
+          sudo apt-get update -qq || echo "apt update had a failing source; continuing"
+          command -v ffmpeg || sudo apt-get install -y -qq ffmpeg
+          python -m pip install --quiet -r "_assets/$PROJECT/requirements.txt"
+
+      - name: Collect the chunks from the private sink
+        env:
+          KEY: ${{ secrets.KB_DELIVERIES_PUSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q "git@github.com:${DELIVERY}.git" deliver
+          cd deliver
+          for b in $(git ls-remote --heads origin | awk '{print $2}' | sed 's|refs/heads/||' | grep "^run-$RUN_TAG-shard-" || true); do
+            git fetch -q origin "$b:$b"
+            git checkout -q "$b" -- "chunks/$RUN_TAG" || true
+          done
+          mkdir -p "$GITHUB_WORKSPACE/renders"
+          cp chunks/$RUN_TAG/*.mp4 "$GITHUB_WORKSPACE/renders/"
+          echo "chunks collected: $(ls "$GITHUB_WORKSPACE/renders" | wc -l)"
+          du -sh "$GITHUB_WORKSPACE/renders"
+
+      - name: Prove it assembles
+        run: |
+          set -euo pipefail
+          P="_assets/$PROJECT"
+          ( cd "$P" && ./assemble.sh "$GITHUB_WORKSPACE/renders" "$GITHUB_WORKSPACE/master.mp4" )
+          echo "sha256: $(sha256sum "$GITHUB_WORKSPACE/master.mp4" | cut -d' ' -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "bytes: $(stat -c '%s' "$GITHUB_WORKSPACE/master.mp4")" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "duration: $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$GITHUB_WORKSPACE/master.mp4")" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "The master is deliberately not uploaded: it is assembled from the same chunks on the delivery machine, and this sha256 is what proves the two files are identical."
