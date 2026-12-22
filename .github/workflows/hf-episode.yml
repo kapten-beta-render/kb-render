@@ -155,11 +155,18 @@ jobs:
           echo "HYPERFRAMES_BROWSER_PATH=$BIN" >> "$GITHUB_ENV"
 
       - name: Install ffmpeg and jq
+        # Both ship on ubuntu-latest. apt-get update on this image can stall on a
+        # third-party source, which hangs the job, so it only runs when a tool is
+        # actually missing and every apt call is bounded.
         run: |
+          if command -v ffmpeg >/dev/null && command -v jq >/dev/null; then
+            echo "ffmpeg and jq are already on the image"
+            exit 0
+          fi
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
-          sudo apt-get update -qq || echo "apt update had a failing source; continuing"
-          command -v ffmpeg || sudo apt-get install -y -qq ffmpeg
-          command -v jq || sudo apt-get install -y -qq jq
+          timeout 180 sudo apt-get update -qq || echo "apt update did not finish cleanly; continuing"
+          command -v ffmpeg >/dev/null || timeout 240 sudo apt-get install -y -qq ffmpeg
+          command -v jq >/dev/null || timeout 240 sudo apt-get install -y -qq jq
 
       - name: Render this shard
         env:
@@ -249,9 +256,11 @@ jobs:
 
       - name: Install ffmpeg and the project's python deps
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
-          sudo apt-get update -qq || echo "apt update had a failing source; continuing"
-          command -v ffmpeg || sudo apt-get install -y -qq ffmpeg
+          if ! command -v ffmpeg >/dev/null; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
+            timeout 180 sudo apt-get update -qq || echo "apt update did not finish cleanly; continuing"
+            timeout 240 sudo apt-get install -y -qq ffmpeg
+          fi
           python -m pip install --quiet -r "_assets/$PROJECT/requirements.txt"
 
       - name: Collect the chunks from the private sink
