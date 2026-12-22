@@ -21,7 +21,8 @@ on:
     inputs:
       episode:
         description: 'Project directory inside kb-assets'
-        default: 'stories/buab-amara-7/ep01'
+        required: true
+        default: ''
       mode:
         description: 'master renders every range in the plan; short renders one frame window'
         type: choice
@@ -44,7 +45,6 @@ on:
 env:
   DELIVERY: kapten-beta-render/kb-deliveries
   RUN_TAG: ${{ github.run_id }}
-  PROJECT: ${{ github.event.inputs.episode }}
   MODE: ${{ github.event.inputs.mode }}
   SHARDS: ${{ github.event.inputs.shards || '20' }}
 
@@ -56,6 +56,20 @@ jobs:
   preflight:
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve and mask the private project input
+        run: |
+          set -euo pipefail
+          # Do not pass workflow inputs into this step's env or interpolate them
+          # into its script. Those displays are logged before add-mask runs.
+          PROJECT=$(python3 -c 'import json,os; v=json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"]["episode"]; print(v, end="")')
+          if [[ ! "$PROJECT" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)+$ ]]; then
+            echo 'Select a valid private project path.'
+            exit 1
+          fi
+          echo "::add-mask::$PROJECT"
+          IFS=/ read -r -a private_parts <<< "$PROJECT"
+          for part in "${private_parts[@]:1}"; do echo "::add-mask::$part"; done
+          printf 'PROJECT=%s\n' "$PROJECT" >> "$GITHUB_ENV"
       - name: Check the delivery key
         # First step in the graph, on purpose: if the secret is not an intact
         # private key, fail here before a single frame is rendered. Only the
@@ -98,6 +112,20 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
+      - name: Resolve and mask the private project input
+        run: |
+          set -euo pipefail
+          # Do not pass workflow inputs into this step's env or interpolate them
+          # into its script. Those displays are logged before add-mask runs.
+          PROJECT=$(python3 -c 'import json,os; v=json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"]["episode"]; print(v, end="")')
+          if [[ ! "$PROJECT" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)+$ ]]; then
+            echo 'Select a valid private project path.'
+            exit 1
+          fi
+          echo "::add-mask::$PROJECT"
+          IFS=/ read -r -a private_parts <<< "$PROJECT"
+          for part in "${private_parts[@]:1}"; do echo "::add-mask::$part"; done
+          printf 'PROJECT=%s\n' "$PROJECT" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
 
       - name: Check out the private project
@@ -192,6 +220,20 @@ jobs:
     if: github.event.inputs.verify == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve and mask the private project input
+        run: |
+          set -euo pipefail
+          # Do not pass workflow inputs into this step's env or interpolate them
+          # into its script. Those displays are logged before add-mask runs.
+          PROJECT=$(python3 -c 'import json,os; v=json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"]["episode"]; print(v, end="")')
+          if [[ ! "$PROJECT" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)+$ ]]; then
+            echo 'Select a valid private project path.'
+            exit 1
+          fi
+          echo "::add-mask::$PROJECT"
+          IFS=/ read -r -a private_parts <<< "$PROJECT"
+          for part in "${private_parts[@]:1}"; do echo "::add-mask::$part"; done
+          printf 'PROJECT=%s\n' "$PROJECT" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
 
       - name: Check out the private project
