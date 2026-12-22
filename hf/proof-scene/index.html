@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ar" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <style>
+      /* Parity probe for the HyperFrames port. Deterministic by construction:
+         every drawn value is a pure function of timeline time, fonts are
+         committed bytes, no randomness, no clock, no media. */
+      @font-face {
+        font-family: "NotoKufiArabic";
+        src: url("../../fonts/NotoKufiArabic-Bold.ttf") format("truetype");
+        font-weight: 700;
+        font-display: block;
+      }
+      @font-face {
+        font-family: "DejaVuSans";
+        src: url("../../fonts/DejaVuSans-Bold.ttf") format("truetype");
+        font-weight: 700;
+        font-display: block;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px; height: 1080px; overflow: hidden; background: #0b0d12;
+      }
+      #root { position: relative; width: 1920px; height: 1080px; }
+      #glow {
+        position: absolute; inset: 0;
+        background:
+          radial-gradient(900px 620px at 78% 32%, rgba(255,107,0,0.34), rgba(255,107,0,0) 62%),
+          linear-gradient(146deg, #0b0d12 0%, #141a24 46%, #241109 100%);
+      }
+      #grid {
+        position: absolute; inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(255,255,255,0.055) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255,255,255,0.055) 1px, transparent 1px);
+        background-size: 96px 96px;
+      }
+      #card {
+        position: absolute; left: 190px; top: 330px;
+        width: 560px; height: 420px; border-radius: 44px;
+        background: linear-gradient(158deg, #ff8a2b 0%, #ff6b00 52%, #d14400 100%);
+        box-shadow: 0 48px 110px rgba(0,0,0,0.55), inset 0 2px 0 rgba(255,255,255,0.28);
+        will-change: transform;
+      }
+      #cardRing {
+        position: absolute; left: 130px; top: 268px;
+        width: 680px; height: 544px; border-radius: 62px;
+        border: 4px dashed rgba(255,138,43,0.55);
+      }
+      #bars { position: absolute; left: 262px; top: 452px; width: 416px; height: 176px; }
+      #title {
+        position: absolute; left: 880px; top: 372px;
+        font-family: "NotoKufiArabic"; font-weight: 700;
+        font-size: 132px; line-height: 1.35; color: #ffffff;
+        text-shadow: 0 12px 40px rgba(0,0,0,0.45);
+        direction: rtl;
+      }
+      #sub {
+        position: absolute; left: 884px; top: 566px;
+        font-family: "DejaVuSans"; font-weight: 700;
+        font-size: 46px; letter-spacing: 0.04em; color: #ffb27a;
+      }
+      #rule {
+        position: absolute; left: 884px; top: 654px;
+        width: 660px; height: 8px; border-radius: 4px;
+        background: linear-gradient(90deg, #ff6b00, rgba(255,107,0,0));
+        transform-origin: 0% 50%;
+      }
+      #wipe {
+        position: absolute; inset: 0; background: #ff6b00;
+        clip-path: inset(0 0 0 100%);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="6"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div class="clip" id="glow" data-start="0" data-duration="6" data-track-index="0"></div>
+      <div class="clip" id="grid" data-start="0" data-duration="6" data-track-index="1"></div>
+      <div class="clip" id="cardRing" data-start="0" data-duration="6" data-track-index="2"></div>
+      <div class="clip" id="card" data-start="0" data-duration="6" data-track-index="3">
+        <canvas id="bars" width="416" height="176"></canvas>
+      </div>
+      <div class="clip" id="title" data-start="0" data-duration="6" data-track-index="4">كابتن بيتا</div>
+      <div class="clip" id="sub" data-start="0" data-duration="6" data-track-index="5">HYPERFRAMES 0.10.63</div>
+      <div class="clip" id="rule" data-start="0" data-duration="6" data-track-index="6"></div>
+      <div class="clip" id="wipe" data-start="0" data-duration="6" data-track-index="7"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script>
+      const canvas = document.getElementById("bars");
+      const ctx = canvas.getContext("2d", { alpha: true });
+
+      // Drawn purely from timeline time, so a seek reproduces the frame exactly.
+      function drawBars(t) {
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const n = 12, gap = 10, bw = (w - gap * (n - 1)) / n;
+        for (let i = 0; i < n; i += 1) {
+          const phase = t * 1.6 + i * 0.42;
+          const amp = 0.32 + 0.68 * Math.abs(Math.sin(phase));
+          const bh = Math.round(amp * (h - 8));
+          const x = i * (bw + gap);
+          const y = h - bh;
+          const g = ctx.createLinearGradient(0, y, 0, h);
+          g.addColorStop(0, "rgba(255,255,255,0.95)");
+          g.addColorStop(1, "rgba(255,255,255,0.45)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          const r = Math.min(6, bw / 2);
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + bw, y, x + bw, h, r);
+          ctx.arcTo(x + bw, h, x, h, 0);
+          ctx.arcTo(x, h, x, y, 0);
+          ctx.arcTo(x, y, x + bw, y, r);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // A deterministic arc marker on top of the bars.
+        ctx.strokeStyle = "rgba(255,255,255,0.85)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(w - 34, 30, 18, 0, Math.PI * 2 * (0.15 + 0.85 * ((t / 6) % 1)));
+        ctx.stroke();
+      }
+
+      const clock = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+
+      tl.to(clock, { t: 6, duration: 6, ease: "none", onUpdate: () => drawBars(clock.t) }, 0);
+
+      tl.fromTo("#card", { x: -80, rotation: -6 }, { x: 0, rotation: 3, duration: 1.6, ease: "power3.out" }, 0);
+      tl.to("#card", { rotation: -2, duration: 1.4, ease: "sine.inOut" }, 1.6);
+      tl.to("#card", { rotation: 1.5, duration: 1.4, ease: "sine.inOut" }, 3.0);
+      tl.to("#card", { rotation: 0, duration: 1.6, ease: "sine.inOut" }, 4.4);
+
+      tl.fromTo("#cardRing", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 1.1, ease: "power2.out" }, 0.2);
+
+      tl.fromTo("#title", { opacity: 0, filter: "blur(22px)", y: 34 }, { opacity: 1, filter: "blur(0px)", y: 0, duration: 1.3, ease: "power4.out" }, 0.35);
+      tl.fromTo("#sub", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.9, ease: "power2.out" }, 0.9);
+      tl.fromTo("#rule", { scaleX: 0 }, { scaleX: 1, duration: 1.4, ease: "power2.inOut" }, 0.9);
+
+      tl.fromTo("#wipe", { clipPath: "inset(0 0 0 100%)" }, { clipPath: "inset(0 100% 0 0)", duration: 0.7, ease: "power2.inOut" }, 5.2);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+
+      // Fail loudly if the committed fonts did not load: a silent fallback would
+      // draw different glyphs on a machine that has them.
+      document.fonts.ready.then(() => {
+        const ok =
+          document.fonts.check('700 132px "NotoKufiArabic"') &&
+          document.fonts.check('700 46px "DejaVuSans"');
+        document.documentElement.setAttribute("data-fonts-ready", ok ? "1" : "0");
+        if (!ok) throw new Error("committed fonts did not load");
+      });
+    </script>
+  </body>
+</html>
