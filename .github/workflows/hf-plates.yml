@@ -1,0 +1,197 @@
+name: hf-plates
+
+# Renders clean plates: the same episode frames with the caption layer, the
+# title mark and the small gold dash above the caption switched off, and every
+# diegetic element left alone (the letter writing, the plaque, the name cards,
+# the floor-arch row).
+#
+# The switch is a patch to a throwaway copy of the project inside the job, never
+# to the checkout and never to kb-assets: the caption, the title and the dash are
+# DOM layers in index.html (#cap, #mark, #text::before), so one style block turns
+# them off without touching the renderer. The checked-out project and the
+# committed plan are read-only here, and no episode output changes.
+#
+# Privacy: same rules as hf-episode. The project comes from the private
+# kb-assets repository into _assets/, rendered ranges are pushed to the private
+# kb-deliveries repository, nothing is uploaded as an artifact, and no log line
+# carries a project path, a scene name or an output name that identifies the
+# story: logs carry range indices, frame counts and digests.
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: 'Project directory inside kb-assets'
+        required: true
+        default: ''
+      ranges:
+        description: 'Comma-separated windows in seconds, e.g. 86-100 or 0-10,148-168'
+        required: true
+        default: '86-100'
+
+env:
+  DELIVERY: kapten-beta-render/kb-deliveries
+  RUN_TAG: ${{ github.run_id }}
+
+concurrency:
+  group: hf-plates-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      ranges: ${{ steps.parse.outputs.ranges }}
+    steps:
+      - name: Resolve and mask the private project input
+        run: |
+          set -euo pipefail
+          # Do not pass workflow inputs into this step's env or interpolate them
+          # into its script. Those displays are logged before add-mask runs.
+          PROJECT=$(python3 -c 'import json,os; v=json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"]["episode"]; print(v, end="")')
+          if [[ ! "$PROJECT" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)+$ ]]; then
+            echo 'Select a valid private project path.'
+            exit 1
+          fi
+          echo "::add-mask::$PROJECT"
+          IFS=/ read -r -a private_parts <<< "$PROJECT"
+          for part in "${private_parts[@]:1}"; do echo "::add-mask::$part"; done
+          printf 'PROJECT=%s\n' "$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Check the delivery key
+        env:
+          KEY: ${{ secrets.KB_DELIVERIES_PUSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "KB_DELIVERIES_PUSH_KEY is empty"; exit 1; fi
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/k"
+          chmod 600 "$RUNNER_TEMP/k"
+          if ! ssh-keygen -y -f "$RUNNER_TEMP/k" > "$RUNNER_TEMP/k.pub" 2>/dev/null; then
+            echo "the delivery secret is not a usable private key"; exit 1
+          fi
+          ssh-keygen -lf "$RUNNER_TEMP/k.pub" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+
+      - name: Check out the private project
+        uses: actions/checkout@v4
+        with:
+          repository: kapten-beta-render/kb-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: _assets
+
+      - name: Parse the requested windows
+        id: parse
+        run: |
+          set -euo pipefail
+          P="_assets/$PROJECT"
+          test -d "$P"
+          test -f "$P/segments/plan.json"
+          python3 .github/scripts/plates_parse.py "$GITHUB_OUTPUT"
+
+  plates:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        range: ${{ fromJSON(needs.prepare.outputs.ranges) }}
+    steps:
+      - name: Resolve and mask the private project input
+        run: |
+          set -euo pipefail
+          PROJECT=$(python3 -c 'import json,os; v=json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"]["episode"]; print(v, end="")')
+          if [[ ! "$PROJECT" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)+$ ]]; then
+            echo 'Select a valid private project path.'
+            exit 1
+          fi
+          echo "::add-mask::$PROJECT"
+          IFS=/ read -r -a private_parts <<< "$PROJECT"
+          for part in "${private_parts[@]:1}"; do echo "::add-mask::$part"; done
+          printf 'PROJECT=%s\n' "$PROJECT" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - name: Check out the private project
+        uses: actions/checkout@v4
+        with:
+          repository: kapten-beta-render/kb-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: _assets
+
+      - name: Copy the project and switch the overlays off
+        # The copy is the only thing that changes. kb-assets stays read-only and
+        # the checkout in _assets is never written to.
+        run: |
+          set -euo pipefail
+          SRC="_assets/$PROJECT"
+          DST="$RUNNER_TEMP/plate"
+          mkdir -p "$DST"
+          cp -a "$SRC/." "$DST/"
+          python3 .github/scripts/plates_patch.py "$DST/index.html"
+          if grep -q 'plates: overlays off' "$SRC/index.html"; then
+            echo "the checkout is patched, which must never happen"
+            exit 1
+          fi
+          echo "patch applied to the copy only"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install the project
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/plate"
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/hyperframes telemetry disable || true
+
+      - name: Install the pinned browser
+        run: |
+          npx --yes @puppeteer/browsers install "chrome-headless-shell@159.0.8154.112" --path "$RUNNER_TEMP/browsers"
+          BIN=$(find "$RUNNER_TEMP/browsers" -name chrome-headless-shell -type f | head -1)
+          test -x "$BIN"
+          echo "browser: $("$BIN" --version 2>&1 | head -1)"
+          echo "HYPERFRAMES_BROWSER_PATH=$BIN" >> "$GITHUB_ENV"
+
+      - name: Install ffmpeg and jq
+        run: |
+          if command -v ffmpeg >/dev/null && command -v jq >/dev/null; then
+            echo "ffmpeg and jq are already on the image"
+            exit 0
+          fi
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list || true
+          timeout 180 sudo apt-get update -qq || echo "apt update did not finish cleanly; continuing"
+          command -v ffmpeg >/dev/null || timeout 240 sudo apt-get install -y -qq ffmpeg
+          command -v jq >/dev/null || timeout 240 sudo apt-get install -y -qq jq
+
+      - name: Render this window
+        run: |
+          set -euo pipefail
+          FIRST=${{ matrix.range.first }}
+          LAST=${{ matrix.range.last }}
+          echo "window ${{ matrix.range.i }}: frames $FIRST..$LAST"
+          cd "$RUNNER_TEMP/plate"
+          ./render-range.sh "$FIRST" "$LAST" "$GITHUB_WORKSPACE/out.mp4"
+          ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames,width,height,r_frame_rate -of csv=p=0 "$GITHUB_WORKSPACE/out.mp4"
+
+      - name: Push the plate to the private sink
+        env:
+          KEY: ${{ secrets.KB_DELIVERIES_PUSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q "git@github.com:${DELIVERY}.git" deliver
+          cd deliver
+          git config user.email "kaptenbetaai@gmail.com"
+          git config user.name "Instinct Agent"
+          mkdir -p "plates/$RUN_TAG"
+          cp "$GITHUB_WORKSPACE/out.mp4" "plates/$RUN_TAG/plate-${{ matrix.range.i }}.mp4"
+          git checkout -q -b "plates-$RUN_TAG-r${{ matrix.range.i }}"
+          git add -A
+          git commit -q -m "plate $RUN_TAG window ${{ matrix.range.i }}"
+          git push -q origin HEAD
+          echo "window ${{ matrix.range.i }} pushed: $(stat -c '%s' "plates/$RUN_TAG/plate-${{ matrix.range.i }}.mp4") bytes, sha256 $(sha256sum "plates/$RUN_TAG/plate-${{ matrix.range.i }}.mp4" | cut -d' ' -f1)"
